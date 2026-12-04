@@ -53,7 +53,9 @@ Enable `backslash.offlineMode` to work without a live connection. Auto build-on-
 
 Sync state is tracked with SHA-256 content hashes recorded in `.backslash/manifest.json` at the workspace root. When both sides changed a file, you can **keep local**, **take server**, or **open a diff** to decide.
 
-> **Note:** file content is transferred through the server's text API, so binary assets (images, compiled PDFs, fonts, archives) are skipped during sync and cannot be opened remotely. Keep binaries in the workspace and push them via **Compile & Preview**.
+The sync workflow also preserves binary assets. The server's base64 payloads are
+decoded before files are written, so remote previews and downloads round-trip
+images and other binary files byte-for-byte.
 
 ## Settings
 
@@ -67,6 +69,13 @@ Sync state is tracked with SHA-256 content hashes recorded in `.backslash/manife
 | `backslash.openPdfAfterCompile` | `true` | Open the PDF automatically after a successful compile. |
 | `backslash.buildOnSave` | `true` | Compile and preview on every `.tex` save. |
 | `backslash.offlineMode` | `false` | Work offline; disable auto build and sync manually. |
+
+## Publishing
+
+Publishing a GitHub release whose tag matches the version in `package.json`
+(for example, `v0.1.1`) runs **Publish VS Code Extension** and publishes the
+package to the Visual Studio Marketplace. The workflow uses the `VSCE_PAT`
+repository secret and can also be started manually from GitHub Actions.
 
 ## License
 

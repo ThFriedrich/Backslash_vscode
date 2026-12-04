@@ -12,13 +12,20 @@ function hashBytes(bytes) {
   return crypto.createHash("sha256").update(Buffer.from(bytes)).digest("hex");
 }
 
-/**
- * Whether a path/mime should be treated as binary. The v1 API serves file
- * content as UTF-8 text, so binaries can't be synced intact and are skipped.
- */
+/** Whether a path/mime identifies binary content. */
 function isBinaryPath(p, mime) {
   if (mime && (mime.startsWith("image/") || mime === "application/pdf")) return true;
   return /\.(png|jpe?g|gif|pdf|eps|svg|zip|gz|ttf|otf|woff2?|docx?|xlsx?|pptx?)$/i.test(p);
+}
+
+/** Decode the file payload returned by the Backslash v1 API. */
+function decodeRemoteContent(data) {
+  if (!data || typeof data.content !== "string") {
+    throw new Error("Server returned invalid file content.");
+  }
+  return data.encoding === "base64"
+    ? Buffer.from(data.content, "base64")
+    : Buffer.from(data.content, "utf8");
 }
 
 /** Write bytes to a workspace-relative path, creating parent folders as needed. */
@@ -38,4 +45,11 @@ function formatSize(bytes) {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
-module.exports = { relOf, hashBytes, isBinaryPath, writeLocalFile, formatSize };
+module.exports = {
+  relOf,
+  hashBytes,
+  isBinaryPath,
+  decodeRemoteContent,
+  writeLocalFile,
+  formatSize,
+};

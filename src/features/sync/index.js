@@ -2,7 +2,7 @@ const vscode = require("vscode");
 const { cfg, workspaceRoot, MANIFEST_DIR } = require("../../config");
 const { api, requireProject } = require("../../api");
 const { log, getOutput } = require("../../ui");
-const { relOf, hashBytes, isBinaryPath, writeLocalFile } = require("../../util/files");
+const { relOf, hashBytes, writeLocalFile } = require("../../util/files");
 const { readManifest, writeManifest } = require("./manifest");
 const { fetchRemoteList, fetchRemoteContent, pushSpecific } = require("./remote");
 const { resolveConflict } = require("./conflict");
@@ -14,8 +14,8 @@ const withProgress = (title, task) =>
   );
 
 /**
- * Collect local text files as a `Map(relPath -> bytes)`, honoring the push
- * globs and skipping the manifest folder and binaries.
+ * Collect local files as a `Map(relPath -> bytes)`, honoring the push globs
+ * and skipping the manifest folder.
  */
 async function collectLocalFiles() {
   const { include, exclude } = cfg();
@@ -25,7 +25,6 @@ async function collectLocalFiles() {
   for (const uri of uris) {
     const rel = relOf(root, uri);
     if (rel === MANIFEST_DIR || rel.startsWith(MANIFEST_DIR + "/")) continue;
-    if (isBinaryPath(rel)) continue;
     map.set(rel, await vscode.workspace.fs.readFile(uri));
   }
   return map;
@@ -38,21 +37,11 @@ async function pullAll(context, treeProvider) {
   const list = await fetchRemoteList(context, projectId);
   const manifest = { projectId, lastSync: null, files: {} };
   let pulled = 0;
-  let skipped = 0;
 
   await withProgress("Backslash: Downloading project", async (progress) => {
     for (const f of list) {
-      if (isBinaryPath(f.path)) {
-        skipped++;
-        continue;
-      }
       progress.report({ message: f.path });
-      const { content, mime } = await fetchRemoteContent(context, projectId, f.id);
-      if (isBinaryPath(f.path, mime)) {
-        skipped++;
-        continue;
-      }
-      const bytes = new TextEncoder().encode(content);
+      const { bytes } = await fetchRemoteContent(context, projectId, f.id);
       await writeLocalFile(root, f.path, bytes);
       manifest.files[f.path] = { fileId: f.id, hash: hashBytes(bytes), size: bytes.length };
       pulled++;
@@ -61,10 +50,9 @@ async function pullAll(context, treeProvider) {
 
   await writeManifest(manifest);
   if (treeProvider) treeProvider.refresh();
-  log(`Cloned project: ${pulled} file(s) downloaded, ${skipped} binary skipped.`);
+  log(`Cloned project: ${pulled} file(s) downloaded.`);
   vscode.window.showInformationMessage(
-    `Backslash: downloaded ${pulled} file(s) to the workspace.` +
-      (skipped ? ` ${skipped} binary file(s) skipped.` : "")
+    `Backslash: downloaded ${pulled} file(s) to the workspace.`
   );
 }
 
@@ -87,10 +75,10 @@ async function syncPush(context, treeProvider) {
     const remote = remoteByPath.get(rel);
     // Only a tracked file can conflict; a brand-new local file just pushes.
     if (rec && remote) {
-      const { content } = await fetchRemoteContent(context, projectId, remote.id);
-      const remoteHash = hashBytes(new TextEncoder().encode(content));
+      const { bytes: remoteBytes } = await fetchRemoteContent(context, projectId, remote.id);
+      const remoteHash = hashBytes(remoteBytes);
       if (remoteHash !== rec.hash) {
-        conflicts.push({ rel, bytes, remoteContent: content, remote });
+        conflicts.push({ rel, bytes, remoteBytes, remote });
         continue;
       }
     }
@@ -108,13 +96,16 @@ async function syncPush(context, treeProvider) {
   }
 
   for (const c of conflicts) {
-    const choice = await resolveConflict(c.rel, c.remoteContent);
+    const choice = await resolveConflict(c.rel, c.remoteBytes);
     if (choice === "local") {
       toPush.push({ rel: c.rel, bytes: c.bytes });
     } else if (choice === "server") {
-      const rbytes = new TextEncoder().encode(c.remoteContent);
-      await writeLocalFile(root, c.rel, rbytes);
-      manifest.files[c.rel] = { fileId: c.remote.id, hash: hashBytes(rbytes), size: rbytes.length };
+      await writeLocalFile(root, c.rel, c.remoteBytes);
+      manifest.files[c.rel] = {
+        fileId: c.remote.id,
+        hash: hashBytes(c.remoteBytes),
+        size: c.remoteBytes.length,
+      };
     }
     // "skip" leaves the file flagged until the next sync.
   }
@@ -181,13 +172,10 @@ async function syncPull(context, treeProvider) {
 
   await withProgress("Backslash: Checking server", async (progress) => {
     for (const f of remoteList) {
-      if (isBinaryPath(f.path)) continue;
       progress.report({ message: f.path });
-      const { content, mime } = await fetchRemoteContent(context, projectId, f.id);
-      if (isBinaryPath(f.path, mime)) continue;
+      const { bytes: remoteBytes } = await fetchRemoteContent(context, projectId, f.id);
       remotePaths.add(f.path);
-      const rbytes = new TextEncoder().encode(content);
-      const rhash = hashBytes(rbytes);
+      const rhash = hashBytes(remoteBytes);
       const rec = manifest.files[f.path];
       if (rec && rec.hash === rhash) continue; // server unchanged
 
@@ -202,16 +190,16 @@ async function syncPull(context, treeProvider) {
       }
 
       if (rec && localHash && localHash !== rec.hash) {
-        conflicts.push({ rel: f.path, remote: f, content, bytes: rbytes, hash: rhash });
+        conflicts.push({ rel: f.path, remote: f, bytes: remoteBytes, hash: rhash });
       } else {
-        changes.push({ rel: f.path, remote: f, bytes: rbytes, hash: rhash });
+        changes.push({ rel: f.path, remote: f, bytes: remoteBytes, hash: rhash });
       }
     }
   });
 
   // Tracked files gone from the server → offer to delete the local copy.
   const remoteDeleted = Object.keys(manifest.files).filter(
-    (rel) => !remotePaths.has(rel) && !isBinaryPath(rel)
+    (rel) => !remotePaths.has(rel)
   );
 
   if (!changes.length && !conflicts.length && !remoteDeleted.length) {
@@ -220,7 +208,7 @@ async function syncPull(context, treeProvider) {
   }
 
   for (const c of conflicts) {
-    const choice = await resolveConflict(c.rel, c.content);
+    const choice = await resolveConflict(c.rel, c.bytes);
     if (choice === "server") changes.push(c); // apply below
     // "local"/"skip": keep local file; leave flagged until pushed.
   }
@@ -273,10 +261,8 @@ async function syncStatus(context) {
 
   await withProgress("Backslash: Computing status", async () => {
     for (const f of remoteList) {
-      if (isBinaryPath(f.path)) continue;
-      const { content, mime } = await fetchRemoteContent(context, projectId, f.id);
-      if (isBinaryPath(f.path, mime)) continue;
-      remoteHashes.set(f.path, hashBytes(new TextEncoder().encode(content)));
+      const { bytes } = await fetchRemoteContent(context, projectId, f.id);
+      remoteHashes.set(f.path, hashBytes(bytes));
     }
   });
 

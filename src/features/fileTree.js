@@ -3,7 +3,7 @@ const path = require("path");
 const { cfg, workspaceRoot } = require("../config");
 const { requireProject, api } = require("../api");
 const { log } = require("../ui");
-const { formatSize } = require("../util/files");
+const { decodeRemoteContent, formatSize } = require("../util/files");
 
 /** Tree node representing a remote file or folder. */
 class BackslashFileItem extends vscode.TreeItem {
@@ -136,30 +136,13 @@ class BackslashFileTreeProvider {
   }
 }
 
-/** Download a single remote text file into the workspace and open it. */
+/** Download a single remote file into the workspace and open it. */
 async function openRemoteFile(context, item) {
   const projectId = requireProject();
   if (!item.fileId) throw new Error(`No file id for "${item.remotePath}".`);
 
-  // v1 API returns { file: {...}, content: "..." } — content is UTF-8 text.
   const data = await api(context, "GET", `/api/v1/projects/${projectId}/files/${item.fileId}`);
-  const content = typeof data.content === "string" ? data.content : "";
-  const mime = (data.file && data.file.mimeType) || "";
-
-  // Binaries can't be retrieved intact via the text-only API — warn instead.
-  const isBinary =
-    mime.startsWith("image/") ||
-    mime === "application/pdf" ||
-    /\.(png|jpe?g|gif|pdf|eps|svg)$/i.test(item.remotePath);
-  if (isBinary) {
-    vscode.window.showWarningMessage(
-      `"${item.remotePath}" is a binary file and can't be opened via the Backslash API. Use the web UI to view it.`
-    );
-    log(`Skipped binary remote file: ${item.remotePath} (${mime})`);
-    return;
-  }
-
-  const buf = new TextEncoder().encode(content);
+  const buf = decodeRemoteContent(data);
   const root = workspaceRoot();
   const localUri = vscode.Uri.joinPath(root, ...item.remotePath.split("/"));
   const parts = item.remotePath.split("/");

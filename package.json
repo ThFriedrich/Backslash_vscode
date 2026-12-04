@@ -2,7 +2,7 @@
   "name": "backslash-vscode",
   "displayName": "Backslash Sync",
   "description": "Edit LaTeX locally in VS Code and push/compile/pull PDF against a self-hosted Backslash server via its REST API.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "thfriedrich",
   "license": "MIT",
   "engines": {

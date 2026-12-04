@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
+### Fixed
+
+- Decode base64 server responses when opening or syncing binary project files.
+- Preserve binary assets during clone, push/pull sync, and conflict resolution.
+
+### Added
+
+- GitHub Actions workflow for publishing releases to the Visual Studio
+  Marketplace.
+
 ## [0.1.0] - 2025-02-14
 
 ### Added
@@ -35,5 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Binary assets are skipped during manual sync because content is transferred
   through the server's text API.
 
-[Unreleased]: https://github.com/your-org/backslash-vscode/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/your-org/backslash-vscode/releases/tag/v0.1.0
+[Unreleased]: https://github.com/ThFriedrich/Backslash_vscode/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/ThFriedrich/Backslash_vscode/releases/tag/v0.1.1
+[0.1.0]: https://github.com/ThFriedrich/Backslash_vscode/releases/tag/v0.1.0

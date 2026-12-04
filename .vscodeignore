@@ -1,13 +1,16 @@
 # Source is bundled into dist/ by webpack — ship the bundle, not the sources.
 src/**
 webpack.config.js
+extension.js
 node_modules/**
 out/**
+backslash-vscode/**
 dist/**/*.map
 
 # Repo / tooling
 .vscode/**
 .vscode-test/**
+.github/**
 .gitignore
 .backslash/**
 *.vsix

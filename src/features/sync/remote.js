@@ -1,4 +1,5 @@
 const { api } = require("../../api");
+const { decodeRemoteContent } = require("../../util/files");
 
 /** Flat list of non-directory server files: `[{ path, id, sizeBytes }]`. */
 async function fetchRemoteList(context, projectId) {
@@ -9,11 +10,11 @@ async function fetchRemoteList(context, projectId) {
     .filter((f) => f && f.path && f.isDirectory !== true);
 }
 
-/** Fetch a single remote file's `{ content, mime }` (content is UTF-8 text). */
+/** Fetch a single remote file as bytes. */
 async function fetchRemoteContent(context, projectId, fileId) {
   const data = await api(context, "GET", `/api/v1/projects/${projectId}/files/${fileId}`);
   return {
-    content: typeof data.content === "string" ? data.content : "",
+    bytes: decodeRemoteContent(data),
     mime: (data.file && data.file.mimeType) || "",
   };
 }
