@@ -1,0 +1,160 @@
+{
+  "name": "backslash-vscode",
+  "displayName": "Backslash Sync",
+  "description": "Edit LaTeX locally in VS Code and push/compile/pull PDF against a self-hosted Backslash server via its REST API.",
+  "version": "0.1.1",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "backslash.setApiKey",
+        "title": "Backslash: Set API Key",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.clearApiKey",
+        "title": "Backslash: Clear API Key",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.selectProject",
+        "title": "Backslash: Select Project",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.pushAndCompile",
+        "title": "Backslash: Push & Compile",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.compile",
+        "title": "Backslash: Compile (server)",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.pullPdf",
+        "title": "Backslash: Pull PDF",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.showLogs",
+        "title": "Backslash: Show Build Logs",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.refreshFileTree",
+        "title": "Backslash: Refresh File Tree",
+        "icon": "$(refresh)",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.openRemoteFile",
+        "title": "Open",
+        "icon": "$(go-to-file)",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.deleteRemoteFile",
+        "title": "Delete from Server",
+        "icon": "$(trash)",
+        "category": "Backslash"
+      },
+      {
+        "command": "backslash.uploadLocalFile",
+        "title": "Backslash: Upload File to Server",
+        "icon": "$(cloud-upload)",
+        "category": "Backslash"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "backslashFiles",
+          "name": "Backslash Files"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "backslash.refreshFileTree",
+          "when": "view == backslashFiles",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "backslash.openRemoteFile",
+          "when": "view == backslashFiles && viewItem == file",
+          "group": "inline@1"
+        },
+        {
+          "command": "backslash.deleteRemoteFile",
+          "when": "view == backslashFiles && viewItem == file",
+          "group": "1_modification@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "backslash.uploadLocalFile",
+          "when": "!explorerResourceIsFolder",
+          "group": "backslash@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Backslash",
+      "properties": {
+        "backslash.serverUrl": {
+          "type": "string",
+          "default": "http://10.130.2.71:3000",
+          "markdownDescription": "Base URL of your Backslash server. Use `http://localhost:3000` if VS Code runs on the server itself."
+        },
+        "backslash.projectId": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "The Backslash project ID linked to this workspace. Set automatically by 'Backslash: Select Project'."
+        },
+        "backslash.engine": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "pdflatex",
+            "xelatex",
+            "lualatex",
+            "latex"
+          ],
+          "description": "LaTeX engine to request for server-side compilation."
+        },
+        "backslash.pushInclude": {
+          "type": "string",
+          "default": "**/*.{tex,bib,cls,sty,bst,bbx,cbx,png,jpg,jpeg,pdf,eps,svg,txt}",
+          "description": "Glob of files to push to the server."
+        },
+        "backslash.pushExclude": {
+          "type": "string",
+          "default": "**/{node_modules,.git,out,.vscode}/**",
+          "description": "Glob of files to exclude from pushing."
+        },
+        "backslash.openPdfAfterCompile": {
+          "type": "boolean",
+          "default": true,
+          "description": "Download and open the PDF automatically after a successful compile."
+        }
+      }
+    }
+  }
+}
